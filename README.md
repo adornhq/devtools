@@ -4,16 +4,25 @@ Manage an Adorn platform and its marketplaces from a terminal or an automation j
 
 [Platform API quickstart](https://docs.adornhq.com/platform-api) · [API reference](https://docs.adornhq.com/api)
 
-## Build from source
+## Install
 
-Use stable Rust with Cargo. The generated Rust source and OpenAPI document are included, so building and running the CLI needs neither Node.js nor access to the application repository.
+Use the installer for macOS (Apple Silicon or Intel), Linux with glibc (ARM64 or x64), or Windows x64. It checks the archive's SHA-256 digest before installing in your user directory.
+
+**macOS and Linux**
 
 ```sh
-cargo build --locked
-export PATH="$PWD/target/debug:$PATH"
-adorn --help
-adorn commands
+curl -fsSL https://get.adornhq.com/install.sh | sh
 ```
+
+**Windows PowerShell**
+
+```powershell
+irm https://get.adornhq.com/install.ps1 | iex
+```
+
+Open a new terminal and run `adorn --version` to verify the installation. Rerun the installer to upgrade to the latest stable release.
+
+To pin a version, include its release tag in the URL. For example, use `https://get.adornhq.com/v0.1.0/install.sh` or `https://get.adornhq.com/v0.1.0/install.ps1`. For manual installation, download the archive and its `.sha256` file from [Releases](https://github.com/adornhq/devtools/releases) and verify the checksum before extracting. Managed devices may restrict unsigned downloads.
 
 ## Connect a platform
 
@@ -78,6 +87,19 @@ Responses go to stdout as JSON. A successful 204 writes nothing. `--all` writes 
 Key material, portal links and raw images require a pipe, redirection or `--output-file`. Use a new, private destination. The CLI refuses to overwrite files. Avoid printing or committing secrets.
 
 ## Develop and verify
+
+### Build from source
+
+Use stable Rust with Cargo from a local checkout. The generated Rust source and OpenAPI document are included, so building the CLI requires no Node.js setup.
+
+```sh
+cargo build --locked
+export PATH="$PWD/target/debug:$PATH"
+adorn --help
+adorn commands
+```
+
+### Verify the client
 
 The API crate owns operation descriptors, input validation and transport. The CLI owns command presentation, browser login and local credentials. The generator reads Cloudflare Forge's operation model and the original schemas to retain exact request constraints and response formats.
 
