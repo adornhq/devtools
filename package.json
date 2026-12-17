@@ -1,0 +1,14 @@
+{
+  "name": "adorn-codegen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test codegen/contract.test.mjs",
+    "generate": "node codegen/generate.mjs",
+    "check": "node codegen/generate.mjs --check",
+    "sync": "node codegen/generate.mjs --sync"
+  },
+  "devDependencies": {
+    "@cloudflare/forge": "0.5.0"
+  }
+}

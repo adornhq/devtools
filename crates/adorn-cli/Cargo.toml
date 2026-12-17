@@ -1,0 +1,36 @@
+[package]
+name = "adorn-cli"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+repository = "https://github.com/adornhq/devtools"
+
+[package.metadata.dist]
+dist = true
+
+[[bin]]
+name = "adorn"
+path = "src/main.rs"
+
+[dependencies]
+adorn-api = { path = "../adorn-api" }
+anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "query"] }
+clap = { version = "4", features = ["string"] }
+clap_complete = "4"
+directories = "6"
+keyring = "4"
+oauth2 = { version = "5", default-features = false }
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tempfile = "3"
+tokio.workspace = true
+url.workspace = true
+webbrowser = "1"
+
+[dev-dependencies]
+assert_cmd = "2"
+wiremock = "0.6"

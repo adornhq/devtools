@@ -1,0 +1,95 @@
+# Adorn developer tools
+
+Manage an Adorn platform and its marketplaces from a terminal or an automation job. The `adorn` executable and the shared Rust client use the [platform API contract](openapi/platform.json). App credentials and partner endpoints belong to a separate API.
+
+[Platform API quickstart](https://docs.adornhq.com/platform-api) · [API reference](https://docs.adornhq.com/api)
+
+## Build from source
+
+Use stable Rust with Cargo. The generated Rust source and OpenAPI document are included, so building and running the CLI needs neither Node.js nor access to the application repository.
+
+```sh
+cargo build --locked
+export PATH="$PWD/target/debug:$PATH"
+adorn --help
+adorn commands
+```
+
+## Connect a platform
+
+```sh
+adorn auth login
+adorn whoami
+adorn marketplaces list
+```
+
+Sign in on the same computer. Compare the code in the terminal with the one in your browser and cancel if they differ. Choose one platform you administer. If the browser does not open, use the URL printed by the CLI. `adorn auth login --no-browser` always prints the URL and waits for the local callback.
+
+**Approval grants full administrator access**, including permission to issue API keys. Access ends with your browser session, within eight hours. Signing out of Adorn, losing administrator access or resetting your password ends the grant. API keys created during that session remain independent and need their own revocation.
+
+Repeat login to approve another platform. The most recent approval becomes active. Use the UID to distinguish platforms with the same name. A sandbox platform can have marketplaces with their own production and sandbox environments.
+
+```sh
+adorn switch                            # List saved approvals and expiration times
+adorn switch p_0123456789ABCDEFGHIJKL    # Change the active platform
+adorn whoami --platform p_0123456789ABCDEFGHIJKL
+adorn auth logout                       # Revoke only the selected approval
+```
+
+Use `--platform UID` to target one command without changing your selection. An expired or missing approval never selects another platform. `expiresAt` is a Unix timestamp in seconds. The CLI uses the OS credential store. If unavailable during login, it warns and stores the token in a private plaintext file. `ADORN_CONFIG_DIR` overrides the user configuration directory. `ADORN_CREDENTIAL_STORE=file` explicitly selects the file backend for new approvals.
+
+### Trusted automation
+
+Inject one credential from a secret manager. Use `ADORN_API_KEY` for a platform API key or `ADORN_ACCESS_TOKEN` for an existing short-lived bearer token. You can also pipe an API key to `adorn whoami --api-key-stdin`. The CLI uses the explicit credential for that invocation without saving it. With `--platform UID`, it verifies the target before sending the operation. Unset the credential before managing browser approvals.
+
+## Work with the API
+
+```sh
+adorn search 'signing key'
+adorn commands --json
+adorn schema marketplaces create
+adorn marketplaces create --help
+adorn completions zsh
+```
+
+These commands and `--dry-run` work offline. The schema contains the command, its OpenAPI operation and the components it references. Dry runs validate the request and show the method, path template and supplied field names with values removed. The server checks current permissions and business rules when you execute the request.
+
+```sh
+creation_id="$(uuidgen)"
+adorn marketplaces create --name Acme --idempotency-key "$creation_id" --dry-run
+adorn marketplaces create --name Acme --idempotency-key "$creation_id"
+adorn marketplaces get m_0123456789ABCDEFGHIJKL
+adorn marketplaces archive m_0123456789ABCDEFGHIJKL --dry-run
+adorn team list-members --all --max-pages 10
+```
+
+Commands run without an additional confirmation. For an uncertain creation outcome, reuse the same idempotency key and body. Check current state before retrying other writes. The client does not follow redirects or automatically retry requests.
+
+Use typed flags or supply the entire JSON body as a literal, `@file` or `-` for stdin. For explicit nulls, nested structures or alternative command shapes, use a complete body. The body and an API key cannot share stdin.
+
+```sh
+adorn workflows validate --marketplace-uid m_0123456789ABCDEFGHIJKL --body @workflow.json
+adorn marketplaces update m_0123456789ABCDEFGHIJKL --metadata '{"pilot":false}'
+adorn api-keys create --output-file ./admin-key.json
+```
+
+Responses go to stdout as JSON. A successful 204 writes nothing. `--all` writes one JSON document per page, preserving page-level totals, filters and cursors. Earlier pages may have been written if a later request fails. Errors go to stderr as JSON with a nonzero exit code. API errors preserve the request ID, action, issues and retry delay in seconds when supplied.
+
+Key material, portal links and raw images require a pipe, redirection or `--output-file`. Use a new, private destination. The CLI refuses to overwrite files. Avoid printing or committing secrets.
+
+## Develop and verify
+
+The API crate owns operation descriptors, input validation and transport. The CLI owns command presentation, browser login and local credentials. The generator reads Cloudflare Forge's operation model and the original schemas to retain exact request constraints and response formats.
+
+Use the checked-in contract to verify the client. The snapshot includes agent permission metadata that the hosted API description does not yet provide. This metadata describes client capabilities and does not grant access.
+
+```sh
+npm ci
+npm run check
+npm test
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+```
+
+To regenerate the Rust descriptors after editing the contract, run `npm run generate`. Review changes to the contract and generated code together. Tests use isolated credentials and local HTTP servers.
