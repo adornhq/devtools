@@ -59,6 +59,7 @@ def exercise(target, tag, root, origin):
     install()
     assert subprocess.check_output([exe, "--version"], text=True).strip() == f"adorn {version}"
     subprocess.run([exe, "--help"], check=True)
+    subprocess.run([exe, "update", "--help"], check=True)
     commands = json.loads(subprocess.check_output([exe, "commands", "--json"]))
     assert any(c["group"] == "marketplaces" and c["name"] == "list" for c in commands)
     binary = exe.read_bytes()

@@ -33,6 +33,7 @@ export function generate(text) {
     "auth",
     "switch",
     "whoami",
+    "update",
     "commands",
     "search",
     "schema",

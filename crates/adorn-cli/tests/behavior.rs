@@ -30,6 +30,30 @@ fn at(server: &MockServer) -> Command {
 }
 
 #[test]
+fn update_rejects_platform_credentials_and_agent_mode() {
+    for args in [
+        &["update", "--platform", "test"][..],
+        &["update", "--api-key-stdin"],
+    ] {
+        cli().args(args).assert().failure().stdout("");
+    }
+    let result = cli()
+        .args(["update", "--check", "--json"])
+        .env("ADORN_AGENT_SOCKET", "agent.sock")
+        .assert()
+        .failure()
+        .stdout("");
+    let error: Value = serde_json::from_slice(&result.get_output().stderr).unwrap();
+    assert_eq!(error["error"]["code"], "cli_error");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("ADORN_AGENT_SOCKET")
+    );
+}
+
+#[test]
 fn discovery_and_preview_are_offline_and_redact_input() {
     for args in [
         &["commands", "--json"][..],

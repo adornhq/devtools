@@ -21,6 +21,9 @@ for (const [name, change] of Object.entries({
   "two commands have the same path": (op) => {
     op["x-forge-method-name"] = "create";
   },
+  "a group masks the update command": (op) => {
+    op["x-forge-group-name"] = "update";
+  },
   "read/write classification is absent": (op) => {
     delete op["x-adorned-read-only"];
   },

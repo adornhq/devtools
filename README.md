@@ -20,9 +20,17 @@ curl -fsSL https://get.adornhq.com/install.sh | sh
 irm https://get.adornhq.com/install.ps1 | iex
 ```
 
-Open a new terminal and run `adorn --version` to verify the installation. Rerun the installer to upgrade to the latest stable release.
+Open a new terminal and run `adorn --version` to verify the installation.
 
 To pin a version, include its release tag in the URL. For example, use `https://get.adornhq.com/v0.1.0/install.sh` or `https://get.adornhq.com/v0.1.0/install.ps1`. For manual installation, download the archive and its `.sha256` file from [Releases](https://github.com/adornhq/devtools/releases) and verify the checksum before extracting. Managed devices may restrict unsigned downloads.
+
+### Update
+
+Run `adorn update --check` to see whether a newer stable version is available. Run `adorn update` to install it. If you have version 0.1.0, rerun the installer above once to get the update command.
+
+Updates are manual and require no login. The CLI verifies the download’s SHA-256 digest and the new executable’s version before replacing the running copy. It leaves your settings and platform approvals in place. To roll back, use a pinned installer URL.
+
+Add `--json` to either command for automation. The result includes `currentVersion` (before the command), `latestVersion` and a `status` of `up_to_date`, `update_available` or `updated`. All three statuses exit successfully.
 
 ## Connect a platform
 

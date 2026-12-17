@@ -1,6 +1,7 @@
 mod auth;
 mod commands;
 mod private_file;
+mod update;
 
 use adorn_api::{ApiError, Format, OPERATIONS, Operation, Response};
 use anyhow::{Context, Result, bail, ensure};
@@ -93,6 +94,17 @@ fn run(args: &ArgMatches) -> Result<()> {
             .build()
     };
     match command {
+        "update" => {
+            ensure!(
+                platform.is_none() && !stdin_key,
+                "Updates do not use --platform or --api-key-stdin"
+            );
+            ensure!(
+                env::var_os("ADORN_AGENT_SOCKET").is_none(),
+                "Updates are unavailable with ADORN_AGENT_SOCKET"
+            );
+            runtime()?.block_on(update::run(sub.get_flag("check"), sub.get_flag("json")))
+        }
         "commands" if sub.get_flag("json") => write_json(output, OPERATIONS),
         "commands" => {
             for op in OPERATIONS {

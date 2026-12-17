@@ -168,6 +168,12 @@ pub fn root() -> Command {
         )
         .subcommand(Command::new("whoami").about("Verify the acting user, platform and credential"))
         .subcommand(
+            Command::new("update")
+                .about("Update this executable to the latest stable Adorn CLI")
+                .arg(flag("check", "Check for updates without installing"))
+                .arg(flag("json", "Print the update status as JSON")),
+        )
+        .subcommand(
             Command::new("commands")
                 .about("List API commands offline")
                 .arg(flag(
