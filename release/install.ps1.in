@@ -1,0 +1,65 @@
+# Run in a child scope even when piped to Invoke-Expression.
+& {
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    $arch = $env:PROCESSOR_ARCHITECTURE
+    if ($env:PROCESSOR_ARCHITEW6432) { $arch = $env:PROCESSOR_ARCHITEW6432 }
+    if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or $arch -ne 'AMD64') {
+        throw 'This Adorn installer supports Windows x64 only.'
+    }
+
+    $url = 'https://github.com/adornhq/devtools/releases/download/v@VERSION@/adorn-cli-x86_64-pc-windows-msvc.zip'
+    $expected = '@SHA256_x86_64-pc-windows-msvc@'
+    $bin = Join-Path $env:LOCALAPPDATA 'Adorn\bin'
+    $exe = Join-Path $bin 'adorn.exe'
+    $stage = Join-Path $bin ([IO.Path]::GetRandomFileName())
+    $zip = Join-Path $stage 'adorn.zip'
+
+    # Stage on the same volume so an upgrade can replace the executable atomically.
+    [void][IO.Directory]::CreateDirectory($stage)
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+        if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Adorn download failed SHA-256 verification.'
+        }
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage
+        $new = Join-Path $stage 'adorn.exe'
+        if ([IO.File]::Exists($exe)) {
+            [IO.File]::Replace($new, $exe, [NullString]::Value)
+        } else {
+            [IO.File]::Move($new, $exe)
+        }
+    } finally {
+        Remove-Item -LiteralPath $stage -Force -Recurse
+    }
+
+    # Reading PATH through Environment would expand existing %VARIABLE% entries.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    try {
+        $path = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $entries = [Environment]::ExpandEnvironmentVariables($path) -split ';'
+        if ($entries -notcontains $bin) {
+            $kind = if ($path) { $key.GetValueKind('Path') } else { 'ExpandString' }
+            $newPath = if ($path) { $path.TrimEnd(';') + ';' + $bin } else { $bin }
+            $key.SetValue('Path', $newPath, $kind)
+
+            # Notify Explorer to pick up the new PATH for future terminals.
+            if (-not ('AdornInstaller.Win32' -as [type])) {
+                Add-Type -Namespace AdornInstaller -Name Win32 -MemberDefinition @'
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr param, string value, uint flags, uint timeout, IntPtr result);
+'@
+            }
+            [void][AdornInstaller.Win32]::SendMessageTimeout(
+                [IntPtr]0xffff, 0x1a, [IntPtr]::Zero, 'Environment', 2, 1000, [IntPtr]::Zero
+            )
+        }
+    } finally {
+        $key.Dispose()
+    }
+
+    Write-Output "Installed Adorn @VERSION@ at $exe"
+    if (($env:Path -split ';') -notcontains $bin) {
+        Write-Output 'Open a new terminal before running adorn auth login.'
+    }
+}

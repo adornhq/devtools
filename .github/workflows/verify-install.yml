@@ -1,0 +1,30 @@
+name: Verify published installers
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Install from the public download host
+        run: |
+          curl -fsSL https://get.adornhq.com/install.sh | sh
+          test "$("$HOME/.local/bin/adorn" --version)" = "adorn ${TAG#v}"
+          "$HOME/.local/bin/adorn" commands --json | jq -e 'any(.[]; .group == "marketplaces" and .name == "list")'
+  windows:
+    runs-on: windows-2025
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Install from the public download host
+        shell: pwsh
+        run: |
+          irm https://get.adornhq.com/install.ps1 | iex
+          $exe = Join-Path $env:LOCALAPPDATA 'Adorn\bin\adorn.exe'
+          if ((& $exe --version) -ne "adorn $($env:TAG.TrimStart('v'))") { throw 'Wrong version' }
+          if ('marketplaces' -notin (& $exe commands --json | ConvertFrom-Json).group) { throw 'Missing commands' }
