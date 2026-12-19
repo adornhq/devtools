@@ -39,6 +39,7 @@ pub enum Format {
     Json,
     Empty,
     Image,
+    Font,
 }
 
 #[derive(Debug, Serialize)]

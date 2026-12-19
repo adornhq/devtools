@@ -106,7 +106,7 @@ fn group_help(group: &str) -> &'static str {
     match group {
         "api-access" => "Configure integrations, access tokens and signing keys",
         "api-keys" => "Issue, recover or revoke administrator credentials",
-        "appearance" => "Manage marketplace branding and images",
+        "appearance" => "Manage marketplace branding, images and fonts",
         "apps" => "Inspect registered apps, subscribers and suspensions",
         "catalog" => "Manage categories and published app placement",
         "connected-apps" => "Inspect or disconnect a customer’s apps",

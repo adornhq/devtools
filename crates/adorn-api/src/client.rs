@@ -26,6 +26,7 @@ fn transport(error: reqwest::Error) -> ApiError {
 pub enum Response {
     Json(Value),
     Image(Vec<u8>),
+    Font(Vec<u8>),
     Empty,
 }
 
@@ -189,17 +190,17 @@ impl Session {
         match op.response {
             Format::Json => Ok(Response::Json(response.json().await.map_err(transport)?)),
             Format::Empty => Ok(Response::Empty),
-            Format::Image => {
+            Format::Image | Format::Font => {
                 let media = response
                     .headers()
                     .get(header::CONTENT_TYPE)
                     .and_then(|h| h.to_str().ok());
-                if !matches!(media, Some("image/png" | "image/jpeg")) {
-                    return Err(ApiError::Contract);
-                }
-                Ok(Response::Image(
-                    response.bytes().await.map_err(transport)?.to_vec(),
-                ))
+                let decode = match (op.response, media) {
+                    (Format::Image, Some("image/png" | "image/jpeg")) => Response::Image,
+                    (Format::Font, Some("font/woff2")) => Response::Font,
+                    _ => return Err(ApiError::Contract),
+                };
+                Ok(decode(response.bytes().await.map_err(transport)?.to_vec()))
             }
         }
     }
