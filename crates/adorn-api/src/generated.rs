@@ -114,12 +114,24 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "appearance", name: "get", id: "get_branding",
         method: "GET", path: "/v1/marketplaces/{marketplaceUid}/branding",
-        summary: "Read marketplace appearance", description: "Use the same credential to fetch the returned icon and logo URLs.",
+        summary: "Read marketplace appearance", description: "Use the same credential to fetch the returned icon, logo and font URLs.",
         read_only: true, paged: false, body: false, sensitive: false,
         agent_access: &["read","manage"],
         statuses: &[200], response: Format::Json,
         inputs: &[
         Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
+        ],
+    },
+    Operation {
+        group: "appearance", name: "get-font", id: "get_branding_font",
+        method: "GET", path: "/v1/marketplaces/{marketplaceUid}/branding/fonts/{file}",
+        summary: "Download the saved marketplace font", description: "Follow the `font.woff2Url` returned by the appearance settings. Replacing the file changes the URL.",
+        read_only: true, paged: false, body: false, sensitive: false,
+        agent_access: &["read","manage"],
+        statuses: &[200], response: Format::Font,
+        inputs: &[
+        Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
+        Input { wire: "file", flag: "file", location: Location::Path, kind: Kind::String, required: true, positional: true, values: &[], help: "" },
         ],
     },
     Operation {
@@ -137,13 +149,14 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "appearance", name: "update", id: "update_branding",
         method: "PATCH", path: "/v1/marketplaces/{marketplaceUid}/branding",
-        summary: "Edit marketplace appearance", description: "Omit a field to keep its value or send `null` to clear it.\nSee [how to update the icon and logo](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
+        summary: "Edit marketplace appearance", description: "Omit a field to keep its value or send `null` to clear it.\nSee [how to update the icon, logo and font](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
         read_only: false, paged: false, body: true, sensitive: false,
         agent_access: &["manage"],
         statuses: &[200], response: Format::Json,
         inputs: &[
         Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
         Input { wire: "accentColor", flag: "accent-color", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
+        Input { wire: "font", flag: "font", location: Location::Body, kind: Kind::Json, required: false, positional: false, values: &[], help: "" },
         Input { wire: "icon", flag: "icon", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
         Input { wire: "logo", flag: "logo", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
         Input { wire: "logoHref", flag: "logo-href", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "Set to `null` to link to the marketplace homepage." },

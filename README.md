@@ -98,7 +98,14 @@ adorn api-keys create --output-file ./admin-key.json
 
 Responses go to stdout as JSON. A successful 204 writes nothing. `--all` writes one JSON document per page, preserving page-level totals, filters and cursors. Earlier pages may have been written if a later request fails. Errors go to stderr as JSON with a nonzero exit code. API errors preserve the request ID, action, issues and retry delay in seconds when supplied.
 
-Key material, portal links and raw images require a pipe, redirection or `--output-file`. Use a new, private destination. The CLI refuses to overwrite files. Avoid printing or committing secrets.
+Key material, portal links, images and fonts require a pipe, redirection or `--output-file`. Use a new, private destination. The CLI refuses to overwrite files. Avoid printing or committing secrets.
+
+To [upload a marketplace font](https://docs.adornhq.com/api-marketplaces#upload-a-marketplace-font), put the `font.woff2` data URL in a branding request file. To download the current font, use the filename at the end of `font.woff2Url` in the response. A null `font` means the marketplace uses the system font.
+
+```sh
+adorn appearance update --marketplace-uid "$MARKETPLACE_UID" --body @branding.json
+adorn appearance get-font --marketplace-uid "$MARKETPLACE_UID" "$FONT_FILENAME" --output-file ./marketplace.woff2
+```
 
 ## Develop and verify
 

@@ -513,6 +513,17 @@
               "null"
             ]
           },
+          "font": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FontUpload",
+                "description": "Replace the marketplace typeface or send `null` to restore the system font."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "icon": {
             "maxLength": 699075,
             "pattern": "^data:image/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
@@ -1528,6 +1539,21 @@
         ],
         "type": "string"
       },
+      "FontUpload": {
+        "additionalProperties": false,
+        "properties": {
+          "woff2": {
+            "description": "A variable WOFF2 font with upright weights from 400 through 700, as a data URL.",
+            "maxLength": 699075,
+            "pattern": "^data:font/woff2;base64,[A-Za-z0-9+/]+={0,2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "woff2"
+        ],
+        "type": "object"
+      },
       "FormOption": {
         "additionalProperties": false,
         "properties": {
@@ -2337,6 +2363,17 @@
               "null"
             ]
           },
+          "font": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketplaceFont",
+                "description": "The marketplace typeface. `null` uses the system font."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "iconUrl": {
             "type": [
               "string",
@@ -2365,7 +2402,8 @@
           "iconUrl",
           "logoUrl",
           "logoHref",
-          "accentColor"
+          "accentColor",
+          "font"
         ],
         "type": "object"
       },
@@ -2454,6 +2492,18 @@
           "servingHostname",
           "servingOrigin",
           "domains"
+        ],
+        "type": "object"
+      },
+      "MarketplaceFont": {
+        "properties": {
+          "woff2Url": {
+            "description": "The path to the current WOFF2 file. Replacing the font changes this path.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "woff2Url"
         ],
         "type": "object"
       },
@@ -3998,6 +4048,9 @@
           "animated_image",
           "too_many_pixels",
           "image_not_square",
+          "invalid_font",
+          "font_too_large",
+          "font_weight_range",
           "production_platform",
           "not_supplied",
           "account_assigned",
@@ -7945,7 +7998,7 @@
     },
     "/v1/marketplaces/{marketplaceUid}/branding": {
       "get": {
-        "description": "Use the same credential to fetch the returned icon and logo URLs.",
+        "description": "Use the same credential to fetch the returned icon, logo and font URLs.",
         "operationId": "get_branding",
         "parameters": [
           {
@@ -8031,7 +8084,7 @@
         "x-forge-method-name": "get"
       },
       "patch": {
-        "description": "Omit a field to keep its value or send `null` to clear it.\nSee [how to update the icon and logo](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
+        "description": "Omit a field to keep its value or send `null` to clear it.\nSee [how to update the icon, logo and font](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
         "operationId": "update_branding",
         "parameters": [
           {
@@ -8144,6 +8197,103 @@
         "x-adorned-read-only": false,
         "x-forge-group-name": "appearance",
         "x-forge-method-name": "update"
+      }
+    },
+    "/v1/marketplaces/{marketplaceUid}/branding/fonts/{file}": {
+      "get": {
+        "description": "Follow the `font.woff2Url` returned by the appearance settings. Replacing the file changes the URL.",
+        "operationId": "get_branding_font",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "marketplaceUid",
+            "required": true,
+            "schema": {
+              "examples": [
+                "m_0123456789ABCDEFGHIJKL"
+              ],
+              "pattern": "^m_[0-9A-Za-z]{22}$",
+              "type": "string",
+              "x-adorned-id": "MarketplaceUid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "font/woff2": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Marketplace variable font",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": [
+              "platform.admin"
+            ]
+          }
+        ],
+        "summary": "Download the saved marketplace font",
+        "tags": [
+          "Appearance"
+        ],
+        "x-adorned-agent-access": [
+          "read",
+          "manage"
+        ],
+        "x-adorned-read-only": true,
+        "x-forge-group-name": "appearance",
+        "x-forge-method-name": "get-font"
       }
     },
     "/v1/marketplaces/{marketplaceUid}/branding/{kind}": {

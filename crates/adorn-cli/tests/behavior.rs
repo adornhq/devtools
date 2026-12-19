@@ -118,6 +118,14 @@ async fn malformed_inputs_and_conflicts_never_send_a_request() {
         &["marketplaces", "list", "--include-archived", "sometimes"],
         &["marketplaces", "get", "../api-keys"],
         &[
+            "appearance",
+            "update",
+            "--marketplace-uid",
+            "m_0123456789ABCDEFGHIJKL",
+            "--font",
+            r#"{"woff2":"data:image/png;base64,secret"}"#,
+        ],
+        &[
             "marketplaces",
             "create",
             "--body",
@@ -153,6 +161,55 @@ async fn malformed_inputs_and_conflicts_never_send_a_request() {
         assert!(serde_json::from_str::<Value>(&text).unwrap()["error"]["code"].is_string());
     }
     assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn font_flag_sends_the_nested_upload_or_an_explicit_reset() {
+    let server = MockServer::start().await;
+    for font in [
+        json!({"woff2":"data:font/woff2;base64,d09GMg=="}),
+        Value::Null,
+    ] {
+        server.reset().await;
+        Mock::given(method("PATCH"))
+            .and(body_json(json!({"font":font})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(1)
+            .mount(&server)
+            .await;
+        at(&server)
+            .args([
+                "appearance",
+                "update",
+                "--marketplace-uid",
+                "m_0123456789ABCDEFGHIJKL",
+                "--font",
+                &font.to_string(),
+            ])
+            .assert()
+            .success();
+    }
+}
+
+#[tokio::test]
+async fn font_download_rejects_an_image_response() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(b"image".to_vec(), "image/png"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    at(&server)
+        .args([
+            "appearance",
+            "get-font",
+            "--marketplace-uid",
+            "m_0123456789ABCDEFGHIJKL",
+            &format!("{}.woff2", "a".repeat(64)),
+        ])
+        .assert()
+        .failure()
+        .stdout("");
 }
 
 #[tokio::test]

@@ -26,7 +26,9 @@ fn body(schema: &str) -> Value {
         }),
         "RotateSigningKey" => json!({"expectedKid":"key-1"}),
         "Suspension" => json!({"suspended":false}),
-        "BrandingUpdate" => json!({"accentColor":"#005522","logoHref":null}),
+        "BrandingUpdate" => json!({
+            "accentColor":"#005522","logoHref":null,"font":{"woff2":"data:font/woff2;base64,d09GMg=="}
+        }),
         "CategoryCommand" => json!({"kind":"create","name":"Analytics","parentUid":null}),
         "ChangeCustomerSso" => json!({
             "enabled":true,"customerKind":"organization","appManagement":"everyone",
@@ -91,6 +93,7 @@ fn parameter<'a>(param: &'a Value, image_kind: &'a str) -> &'a str {
         "target" => "reply",
         "environment" => "sandbox",
         "kind" => image_kind,
+        "file" => "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.woff2",
         name => param["schema"]["examples"][0]
             .as_str()
             .unwrap_or_else(|| panic!("Missing sample value for {name}")),
@@ -239,10 +242,10 @@ async fn exercise(
 ) {
     let template = ResponseTemplate::new(status);
     let json = json!({"items":[false,null,{"status":status}]});
-    let image = b"\x00\xff\x01image\n";
+    let binary = b"\x00\xff\x01binary\n";
     let reply = match mime {
         "application/json" => template.set_body_json(&json),
-        "image/png" | "image/jpeg" => template.set_body_raw(image.to_vec(), mime),
+        "image/png" | "image/jpeg" | "font/woff2" => template.set_body_raw(binary.to_vec(), mime),
         "" if status == 204 => template,
         _ => panic!("Unhandled response {status} {mime} for {}", case.path),
     };
@@ -272,7 +275,7 @@ async fn exercise(
             json
         ),
         "" => assert!(output.stdout.is_empty(), "{:?}", case.args),
-        _ => assert_eq!(output.stdout, image),
+        _ => assert_eq!(output.stdout, binary),
     }
     server.reset().await;
 }
@@ -305,7 +308,7 @@ async fn every_platform_operation_round_trips_through_the_binary() {
         }
     }
     assert_eq!(bodies, 24);
-    assert_eq!(ids.len(), 75);
+    assert_eq!(ids.len(), 76);
     assert_eq!(ids, OPERATIONS.iter().map(|op| op.id).collect());
     assert_eq!(ids.len(), OPERATIONS.len());
 }

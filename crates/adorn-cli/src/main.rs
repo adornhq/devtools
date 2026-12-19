@@ -197,7 +197,8 @@ fn destination(path: Option<&str>, op: &Operation) -> Result<Box<dyn Write>> {
         return Ok(Box::new(file));
     }
     ensure!(
-        !(op.sensitive || op.response == Format::Image) || !io::stdout().is_terminal(),
+        !(op.sensitive || matches!(op.response, Format::Image | Format::Font))
+            || !io::stdout().is_terminal(),
         "This response contains a secret or binary data. Choose --output-file PATH or pipe stdout to a trusted program."
     );
     Ok(Box::new(io::stdout()))
@@ -229,7 +230,7 @@ async fn send(
     for page in 1..=limit {
         match session.execute(&call).await? {
             Response::Empty => break,
-            Response::Image(bytes) => {
+            Response::Image(bytes) | Response::Font(bytes) => {
                 out.write_all(&bytes)?;
                 break;
             }

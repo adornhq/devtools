@@ -161,8 +161,10 @@ export function generate(text) {
     const [[status, response]] = successes;
     const content = response.content ?? {};
     const json = content["application/json"]?.schema;
-    const format = status === "204" ? "Empty" : json ? "Json" : "Image";
+    const format =
+      status === "204" ? "Empty" : json ? "Json" : content["font/woff2"] ? "Font" : "Image";
     if (format === "Empty") assert.equal(Object.keys(content).length, 0, route);
+    if (format === "Font") assert.deepEqual(Object.keys(content), ["font/woff2"], route);
     if (format === "Image")
       assert.deepEqual(Object.keys(content).sort(), ["image/jpeg", "image/png"], route);
     if (format === "Json") assert.equal(Object.keys(content).length, 1, route);
