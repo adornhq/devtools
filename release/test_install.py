@@ -61,7 +61,9 @@ def exercise(target, tag, root, origin):
     subprocess.run([exe, "--help"], check=True)
     subprocess.run([exe, "update", "--help"], check=True)
     commands = json.loads(subprocess.check_output([exe, "commands", "--json"]))
-    assert any(c["group"] == "marketplaces" and c["name"] == "list" for c in commands)
+    available = {(c["group"], c["name"]) for c in commands}
+    assert {("marketplaces", "list"), ("publishers", "change"), ("storefront", "update"),
+            ("customers", "get-app")} <= available
     binary = exe.read_bytes()
     install()
     assert exe.read_bytes() == binary

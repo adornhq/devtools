@@ -33,6 +33,15 @@ fn body(schema: &str) -> Value {
             "jwt":{"loginUrl":"https://example.test/login"}
         }),
         "CreateCustomerSsoKey" => json!({"algorithm":"RS256"}),
+        "PublisherCommand" => json!({
+            "kind":"external","partnerUid":"pa_0123456789ABCDEFGHIJKL",
+            "appUid":"a_0123456789ABCDEFGHIJKL","typeKey":"external",
+            "name":"Ledger Sync","externalUrl":"https://ledger.example/setup"
+        }),
+        "Storefront" => json!({"revision":1,"sections":[
+            {"kind":"search","label":"Find an integration"},
+            {"kind":"featured","title":"Featured","apps":["a_0123456789ABCDEFGHIJKL"]}
+        ]}),
         "ConfigureIntegrations" => json!({"mode":"separate","allowUnlistedApps":false}),
         "ModerateReviewCase" => json!({"action":"hide","version":2}),
         "ModerateReviewContent" => json!({
@@ -42,6 +51,11 @@ fn body(schema: &str) -> Value {
         "Placements" => json!({"categoryUids":["cat_0123456789ABCDEFGHIJKL"]}),
         "WorkflowProposal" => json!({"expectedVersion":0,"definition":{
             "name":"App submission","enabledOptionalFields":["app_categories"],
+            "rules":{
+                "appTypes":[{"key":"external","name":"External setup","installation":"external"}],
+                "publicFields":[],
+                "reviews":[{"change":"first_listing","appTypeKey":"external","approvers":["wa_0123456789ABCDEFGHIJKL"]}]
+            },
             "steps":[
                 {"kind":"form","uid":"ws_0123456789ABCDEFGHIJKL","name":"Details","questions":[
                     {"inputType":"email","uid":"wq_0123456789ABCDEFGHIJKL","prompt":"Email","required":false}
@@ -139,7 +153,7 @@ impl Case {
             // Discriminated unions and explicit nulls need an intact JSON document.
             if matches!(
                 schema,
-                "CategoryCommand" | "GroupCommand" | "BrandingUpdate"
+                "CategoryCommand" | "GroupCommand" | "BrandingUpdate" | "PublisherCommand"
             ) {
                 args.extend(["--body".into(), sample.to_string()]);
             } else {
@@ -290,8 +304,8 @@ async fn every_platform_operation_round_trips_through_the_binary() {
             }
         }
     }
-    assert_eq!(bodies, 22);
-    assert_eq!(ids.len(), 69);
+    assert_eq!(bodies, 24);
+    assert_eq!(ids.len(), 75);
     assert_eq!(ids, OPERATIONS.iter().map(|op| op.id).collect());
     assert_eq!(ids.len(), OPERATIONS.len());
 }

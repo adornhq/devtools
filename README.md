@@ -59,6 +59,12 @@ Use `--platform UID` to target one command without changing your selection. An e
 
 Inject one credential from a secret manager. Use `ADORN_API_KEY` for a platform API key or `ADORN_ACCESS_TOKEN` for an existing short-lived bearer token. You can also pipe an API key to `adorn whoami --api-key-stdin`. The CLI uses the explicit credential for that invocation without saving it. With `--platform UID`, it verifies the target before sending the operation. Unset the credential before managing browser approvals.
 
+## Upgrade scripts to 0.2
+
+Use the app UID alone for `apps list-subscribers`, `apps set-suspension`, and `catalog replace-app-categories`. Remove `--marketplace-uid` from those three commands. For example, `adorn apps list-subscribers --app-uid "$APP_UID"` reads subscribers across that app’s plans.
+
+To prepare a directory, use `adorn publishers list --marketplace-uid "$MARKETPLACE_UID"` to check publisher identities before creating an external listing. Inspect the layout with `adorn storefront get --marketplace-uid "$MARKETPLACE_UID"`. The [app guide](https://docs.adornhq.com/api-apps) and [storefront guide](https://docs.adornhq.com/storefront) describe publication and placement.
+
 ## Work with the API
 
 ```sh
@@ -111,7 +117,7 @@ adorn commands
 
 The API crate owns operation descriptors, input validation and transport. The CLI owns command presentation, browser login and local credentials. The generator reads Cloudflare Forge's operation model and the original schemas to retain exact request constraints and response formats.
 
-Use the checked-in contract to verify the client. The snapshot includes agent permission metadata that the hosted API description does not yet provide. This metadata describes client capabilities and does not grant access.
+Use the checked-in contract to verify the client. The snapshot includes agent permission metadata for each command. This metadata describes client capabilities and does not grant access.
 
 ```sh
 npm ci
@@ -122,4 +128,4 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
-To regenerate the Rust descriptors after editing the contract, run `npm run generate`. Review changes to the contract and generated code together. Tests use isolated credentials and local HTTP servers.
+To import an updated platform contract, run `npm run sync -- /path/to/public-openapi.json`. To regenerate the Rust descriptors after editing the local contract, run `npm run generate`. Review changes to the contract and generated code together. Tests use isolated credentials and local HTTP servers.

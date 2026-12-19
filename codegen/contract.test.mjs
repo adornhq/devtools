@@ -7,8 +7,8 @@ const snapshot = await readFile(new URL("../openapi/platform.json", import.meta.
 
 test("the full contract generates byte-identical descriptors", () => {
   const first = generate(snapshot);
-  assert.equal(first.count, 69);
-  assert.equal(first.groups, 15);
+  assert.equal(first.count, 75);
+  assert.equal(first.groups, 18);
   assert.equal(first.generated, generate(snapshot).generated);
   assert.equal(first.generated.match(/sensitive: true/g)?.length, 5);
   assert.equal(first.generated.match(/paged: true/g)?.length, 12);
