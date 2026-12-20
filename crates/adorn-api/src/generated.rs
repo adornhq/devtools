@@ -563,7 +563,7 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "payments", name: "get", id: "get_payments",
         method: "GET", path: "/v1/payments",
-        summary: "Read paid app settings and readiness", description: "Check whether your platform can sell paid apps and receive sales updates from Stripe.",
+        summary: "Read paid app settings and readiness", description: "Check whether your platform can sell paid apps and receive commission transfers.",
         read_only: true, paged: false, body: false, sensitive: false,
         agent_access: &[],
         statuses: &[200], response: Format::Json,
@@ -572,10 +572,21 @@ pub static OPERATIONS: &[Operation] = &[
         ],
     },
     Operation {
-        group: "payments", name: "reconnect", id: "reconnect_payments",
-        method: "POST", path: "/v1/payments/reconnect",
-        summary: "Reconnect the existing Stripe account", description: "Refreshes invalid credentials only if the deployment supplies a key for the same account.",
-        read_only: false, paged: false, body: false, sensitive: false,
+        group: "payments", name: "get-policy", id: "get_billing_policy",
+        method: "GET", path: "/v1/marketplaces/{marketplaceUid}/billing-policy",
+        summary: "Read a marketplace’s billing policy", description: "New marketplaces allow free apps and publisher billing.",
+        read_only: true, paged: false, body: false, sensitive: false,
+        agent_access: &[],
+        statuses: &[200], response: Format::Json,
+        inputs: &[
+        Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
+        ],
+    },
+    Operation {
+        group: "payments", name: "onboarding-link", id: "create_payment_onboarding_link",
+        method: "POST", path: "/v1/payments/onboarding-link",
+        summary: "Create a single-use Stripe onboarding link for the host", description: "Give this link only to the authorized administrator completing payout setup.",
+        read_only: false, paged: false, body: false, sensitive: true,
         agent_access: &[],
         statuses: &[200], response: Format::Json,
         inputs: &[
@@ -583,20 +594,9 @@ pub static OPERATIONS: &[Operation] = &[
         ],
     },
     Operation {
-        group: "payments", name: "retry-commission-return", id: "retry_commission_return",
-        method: "POST", path: "/v1/payments/returns/{paymentUid}/retry",
-        summary: "Retry a stopped commission return", description: "Retry returns marked `needs_attention`. Settled and queued returns stay unchanged.",
-        read_only: false, paged: false, body: false, sensitive: false,
-        agent_access: &[],
-        statuses: &[200], response: Format::Json,
-        inputs: &[
-        Input { wire: "paymentUid", flag: "payment-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
-        ],
-    },
-    Operation {
-        group: "payments", name: "retry-webhook", id: "retry_payment_webhook",
-        method: "POST", path: "/v1/payments/webhook/retry",
-        summary: "Retry Stripe webhook setup", description: "Retries setup with the saved Stripe credentials when `webhookReady` is false.",
+        group: "payments", name: "refresh", id: "refresh_payment_account",
+        method: "POST", path: "/v1/payments/refresh",
+        summary: "Refresh Stripe payout readiness", description: "Read both transfers and bank payout capabilities after the administrator returns from Stripe.",
         read_only: false, paged: false, body: false, sensitive: false,
         agent_access: &[],
         statuses: &[200], response: Format::Json,
@@ -607,7 +607,7 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "payments", name: "statement", id: "get_payment_statement",
         method: "GET", path: "/v1/payments/statement",
-        summary: "Read payment totals and commission returns", description: "Totals cover all payments, including those on other pages.",
+        summary: "Read payment totals and settlement progress", description: "Totals cover all payments, including those on other pages.",
         read_only: true, paged: true, body: false, sensitive: false,
         agent_access: &[],
         statuses: &[200], response: Format::Json,
@@ -619,7 +619,7 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "payments", name: "update", id: "update_payments",
         method: "PUT", path: "/v1/payments",
-        summary: "Set commission and sales availability", description: "Saving accepts the current paid app terms. Get the administrator’s approval first.\nThe first save enables paid apps on a sandbox platform.",
+        summary: "Set commission and sales availability", description: "Saving accepts the current paid app terms. Get the administrator’s approval first.\nEach marketplace also has to allow Adorn billing before it can offer paid plans.",
         read_only: false, paged: false, body: true, sensitive: false,
         agent_access: &[],
         statuses: &[200], response: Format::Json,
@@ -630,22 +630,24 @@ pub static OPERATIONS: &[Operation] = &[
         ],
     },
     Operation {
+        group: "payments", name: "update-policy", id: "update_billing_policy",
+        method: "PUT", path: "/v1/marketplaces/{marketplaceUid}/billing-policy",
+        summary: "Change a marketplace’s billing policy", description: "Provide the version you read. Existing agreements continue under their original terms.\nRemoving Adorn billing closes unfinished Checkouts for this marketplace.",
+        read_only: false, paged: false, body: true, sensitive: false,
+        agent_access: &[],
+        statuses: &[200], response: Format::Json,
+        inputs: &[
+        Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
+        Input { wire: "policy", flag: "policy", location: Location::Body, kind: Kind::String, required: true, positional: false, values: &["adorn","both","publisher"], help: "Who may bill a new paid customer. Free access is always allowed." },
+        Input { wire: "version", flag: "version", location: Location::Body, kind: Kind::Integer, required: true, positional: false, values: &[], help: "Use the current version when changing the policy." },
+        ],
+    },
+    Operation {
         group: "platform", name: "get", id: "get_platform",
         method: "GET", path: "/v1/platform",
         summary: "Identify the platform and calling credential", description: "Confirm the platform and sandbox status before\n[selecting a marketplace](https://docs.adornhq.com/platform-api#select-a-marketplace).",
         read_only: true, paged: false, body: false, sensitive: false,
         agent_access: &["read","manage"],
-        statuses: &[200], response: Format::Json,
-        inputs: &[
-
-        ],
-    },
-    Operation {
-        group: "platform", name: "open-billing-portal", id: "open_billing_portal",
-        method: "POST", path: "/v1/billing/portal",
-        summary: "Create a billing portal session", description: "Share this temporary Stripe link only with the administrator managing the plan. Never log or save it.",
-        read_only: false, paged: false, body: false, sensitive: true,
-        agent_access: &[],
         statuses: &[200], response: Format::Json,
         inputs: &[
 

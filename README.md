@@ -65,6 +65,17 @@ Use the app UID alone for `apps list-subscribers`, `apps set-suspension`, and `c
 
 To prepare a directory, use `adorn publishers list --marketplace-uid "$MARKETPLACE_UID"` to check publisher identities before creating an external listing. Inspect the layout with `adorn storefront get --marketplace-uid "$MARKETPLACE_UID"`. The [app guide](https://docs.adornhq.com/api-apps) and [storefront guide](https://docs.adornhq.com/storefront) describe publication and placement.
 
+## Set marketplace billing
+
+Read the marketplace’s billing policy before changing it. Free apps and direct publisher billing are available by default. For example, if the read returns version 0, preview allowing both publisher and Adorn subscriptions.
+
+```sh
+adorn payments get-policy --marketplace-uid "$MARKETPLACE_UID"
+adorn payments update-policy --marketplace-uid "$MARKETPLACE_UID" --policy both --version 0 --dry-run
+```
+
+Choose `publisher`, `adorn` or `both`. Supply the current version and remove `--dry-run` to save. Existing customer agreements continue. Review the platform’s commission, terms and payout readiness with `adorn payments get`. The platform billing portal command has been retired.
+
 ## Work with the API
 
 ```sh

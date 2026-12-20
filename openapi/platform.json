@@ -181,6 +181,82 @@
       }
     },
     "schemas": {
+      "AccessLookupResult": {
+        "properties": {
+          "access_until": {
+            "description": "The exclusive end of service, including grace. A publisher agreement may be open-ended.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connection_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppConnectionUid",
+                "description": "Consent is independent of commercial coverage."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_access": {
+            "type": "boolean"
+          },
+          "plan_key": {
+            "description": "A pilot can have access with a `null` key. Upgrades keep the previous key until payment clears.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher_agreement_uid": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublisherAgreementUid",
+                "description": "The accepted publisher agreement. Use this ID to report termination."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccessState",
+            "description": "Publisher agreements and verified Adorn coverage both grant access. A new workspace gets automatic access\nwhen the only available plan is free."
+          },
+          "verified_through": {
+            "description": "End of the last verified paid period, or `null` if none applies.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plan_key",
+          "state",
+          "has_access",
+          "verified_through",
+          "access_until"
+        ],
+        "type": "object"
+      },
+      "AccessState": {
+        "description": "Where a customer stands with an app, as the app is told.",
+        "enum": [
+          "free",
+          "publisher",
+          "active",
+          "grace",
+          "suspended",
+          "inactive"
+        ],
+        "type": "string"
+      },
       "ApiAccessSettings": {
         "properties": {
           "audience": {
@@ -487,12 +563,12 @@
         ],
         "type": "string"
       },
-      "BillingPlan": {
-        "description": "The subscription plans available to a platform.",
+      "BillingPolicy": {
+        "description": "Who may bill a new paid customer. Free access is always allowed.",
         "enum": [
-          "business",
-          "free",
-          "pro"
+          "adorn",
+          "both",
+          "publisher"
         ],
         "type": "string"
       },
@@ -903,66 +979,6 @@
         ],
         "type": "string"
       },
-      "CommissionReturn": {
-        "description": "Commission the platform owes the seller after a refund or lost dispute. Amounts are in US cents.",
-        "properties": {
-          "nextAttemptAt": {
-            "description": "When Adorn next tries, or `null` when nothing is outstanding or it waits for an admin.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "outstandingCents": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "problem": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/StripeErrorClass",
-                "description": "Why the latest attempt failed. A successful retry clears this field."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "returnedCents": {
-            "description": "Amount Stripe confirms the seller has received.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "state": {
-            "$ref": "#/components/schemas/CommissionReturnState",
-            "description": "Adorn retries `pending` returns automatically. An administrator must retry `needs_attention` returns."
-          },
-          "targetCents": {
-            "description": "Total commission due back to the seller.",
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "state",
-          "targetCents",
-          "returnedCents",
-          "outstandingCents",
-          "problem",
-          "nextAttemptAt"
-        ],
-        "type": "object"
-      },
-      "CommissionReturnState": {
-        "description": "Where the return of a host’s commission stands.",
-        "enum": [
-          "needs_attention",
-          "pending",
-          "settled"
-        ],
-        "type": "string"
-      },
       "ConfigureIntegrations": {
         "additionalProperties": false,
         "properties": {
@@ -1220,6 +1236,10 @@
       },
       "CustomerApp": {
         "properties": {
+          "access": {
+            "$ref": "#/components/schemas/AccessLookupResult",
+            "description": "Effective workspace access under a free plan, publisher agreement or Adorn purchase."
+          },
           "appUid": {
             "$ref": "#/components/schemas/AppUid"
           },
@@ -1269,7 +1289,8 @@
           "environment",
           "suspended",
           "connection",
-          "coverage"
+          "coverage",
+          "access"
         ],
         "type": "object"
       },
@@ -2355,6 +2376,25 @@
         ],
         "type": "object"
       },
+      "MarketplaceBilling": {
+        "additionalProperties": false,
+        "description": "The marketplace's rules for new paid arrangements. Free access is always available.",
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/BillingPolicy"
+          },
+          "version": {
+            "description": "Use the current version when changing the policy.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "policy"
+        ],
+        "type": "object"
+      },
       "MarketplaceBranding": {
         "properties": {
           "accentColor": {
@@ -2883,52 +2923,6 @@
         ],
         "type": "object"
       },
-      "MonetizationAccount": {
-        "description": "The Stripe account a host sells through.",
-        "properties": {
-          "stripeAccountId": {
-            "type": "string"
-          },
-          "webhookReady": {
-            "description": "Until the webhook is ready, Adorn learns of new sales at its next scheduled check.",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "stripeAccountId",
-          "webhookReady"
-        ],
-        "type": "object"
-      },
-      "MonetizationHealth": {
-        "description": "Status of Adorn’s latest check against the platform’s Stripe account.",
-        "properties": {
-          "checkedAt": {
-            "description": "When a call with the host's credentials last succeeded, or `null` if none has.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "problem": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/StripeErrorClass",
-                "description": "Why the latest call with the host's credentials failed, or `null` after a success."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "checkedAt",
-          "problem"
-        ],
-        "type": "object"
-      },
       "MonetizationLimits": {
         "description": "Prices are monthly amounts in US cents.",
         "properties": {
@@ -2962,18 +2956,7 @@
           "account": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/MonetizationAccount"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "health": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MonetizationHealth",
-                "description": "`null` until Adorn has first reconciled the account."
+                "$ref": "#/components/schemas/Seller"
               },
               {
                 "type": "null"
@@ -2982,6 +2965,11 @@
           },
           "limits": {
             "$ref": "#/components/schemas/MonetizationLimits"
+          },
+          "operationsNeedingAttention": {
+            "description": "Transfers and recoveries waiting for review by Adorn.",
+            "format": "int64",
+            "type": "integer"
           },
           "policyVersion": {
             "description": "The version of the paid-app terms an admin accepts with each save.",
@@ -2993,13 +2981,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "returnsNeedingAttention": {
-            "description": "Commission returns waiting for an administrator to retry them.",
-            "format": "int64",
-            "type": "integer"
-          },
           "sandbox": {
-            "description": "Paid apps are sold only on sandbox platforms.",
+            "description": "This platform uses test payments.",
             "type": "boolean"
           },
           "settings": {
@@ -3014,7 +2997,7 @@
             ]
           },
           "supplied": {
-            "description": "A Stripe account is available for this platform.",
+            "description": "Adorn has marketplace credentials matching this platform.",
             "type": "boolean"
           }
         },
@@ -3025,9 +3008,8 @@
           "settings",
           "policyVersion",
           "limits",
-          "health",
           "reconciliationLagSeconds",
-          "returnsNeedingAttention"
+          "operationsNeedingAttention"
         ],
         "type": "object"
       },
@@ -3077,7 +3059,6 @@
             ]
           },
           "payments": {
-            "description": "Most recent payments first.",
             "items": {
               "$ref": "#/components/schemas/StatementPayment"
             },
@@ -3121,6 +3102,19 @@
         "required": [
           "email",
           "role"
+        ],
+        "type": "object"
+      },
+      "OnboardingLink": {
+        "description": "A short-lived, single-use link. The account is rechecked after the redirect.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "x-forge-sensitive": true
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       },
@@ -3487,10 +3481,6 @@
               }
             ]
           },
-          "effectivePlan": {
-            "$ref": "#/components/schemas/BillingPlan",
-            "description": "Current platform access, including any complimentary upgrade. Sandboxes inherit production access."
-          },
           "hasMultipleMarketplaces": {
             "type": "boolean"
           },
@@ -3522,7 +3512,6 @@
           "platformUid",
           "name",
           "isSandbox",
-          "effectivePlan",
           "credentialType",
           "apiKeyId",
           "defaultMarketplaceUid",
@@ -3586,6 +3575,9 @@
       "PricingTerms": {
         "description": "These terms apply to new submissions and later price changes. Prices are monthly amounts in US cents.",
         "properties": {
+          "billingPolicy": {
+            "$ref": "#/components/schemas/BillingPolicy"
+          },
           "commissionPercent": {
             "description": "The whole percentage of each sale the host keeps, or `null` until the host sets one.",
             "format": "int32",
@@ -3603,11 +3595,12 @@
             "type": "integer"
           },
           "salesOpen": {
-            "description": "When sales are closed, new apps must be free. Published apps keep their prices.",
+            "description": "Whether the host accepts new Adorn prices under this policy.",
             "type": "boolean"
           }
         },
         "required": [
+          "billingPolicy",
           "salesOpen",
           "commissionPercent",
           "minAmountCents",
@@ -3657,6 +3650,9 @@
             "description": "Whether the catalog offers any plans for new enrollments.",
             "type": "boolean"
           },
+          "hasFreePlan": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -3674,6 +3670,10 @@
               }
             ]
           },
+          "publisherBilling": {
+            "description": "A publisher can bill its customers directly for this app.",
+            "type": "boolean"
+          },
           "uid": {
             "$ref": "#/components/schemas/AppUid"
           }
@@ -3683,6 +3683,8 @@
           "name",
           "partnerName",
           "enrollmentOpen",
+          "publisherBilling",
+          "hasFreePlan",
           "price",
           "categoryUids"
         ],
@@ -3765,6 +3767,14 @@
           "expiresAt"
         ],
         "type": "object"
+      },
+      "PublisherAgreementUid": {
+        "examples": [
+          "agr_0123456789ABCDEFGHIJKL"
+        ],
+        "pattern": "^agr_[0-9A-Za-z]{22}$",
+        "type": "string",
+        "x-adorned-id": "PublisherAgreementUid"
       },
       "PublisherCommand": {
         "oneOf": [
@@ -4027,10 +4037,8 @@
           "app",
           "category",
           "listing_review",
-          "billing_portal",
           "platform_member_or_invitation",
           "platform_group",
-          "commission_return",
           "domain",
           "marketplace",
           "file",
@@ -4051,10 +4059,8 @@
           "invalid_font",
           "font_too_large",
           "font_weight_range",
-          "production_platform",
+          "stripe_mode_mismatch",
           "not_supplied",
-          "account_assigned",
-          "account_mismatch",
           "not_set_up"
         ],
         "type": "string"
@@ -4444,6 +4450,94 @@
         ],
         "type": "object"
       },
+      "Seller": {
+        "description": "A connected payout account as Adorn last read it.",
+        "properties": {
+          "checkedAt": {
+            "description": "When Adorn last read the account from Stripe.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payouts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerCapabilityStatus",
+                "description": "Whether the account can pay out to its bank. `null` until Adorn has read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StripeErrorClass",
+                "description": "Why the latest read of the account failed, or `null` after a success."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/SellerState"
+          },
+          "stripeAccountUid": {
+            "description": "`null` while the partner's place is reserved and Stripe has not created the account.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transfers": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SellerCapabilityStatus",
+                "description": "Whether the account can receive transfers. `null` until Adorn has read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "stripeAccountUid",
+          "transfers",
+          "payouts",
+          "checkedAt",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "SellerCapabilityStatus": {
+        "description": "What Stripe reports for one capability of a payout account.",
+        "enum": [
+          "active",
+          "pending",
+          "rejected",
+          "restricted",
+          "unsupported"
+        ],
+        "type": "string"
+      },
+      "SellerState": {
+        "description": "Where a partner stands as a seller.",
+        "enum": [
+          "reserved",
+          "onboarding",
+          "ready",
+          "payouts_held",
+          "restricted",
+          "disconnected"
+        ],
+        "type": "string"
+      },
       "SendingDomain": {
         "properties": {
           "hostname": {
@@ -4567,6 +4661,18 @@
         ],
         "type": "object"
       },
+      "SettlementStatus": {
+        "description": "A transfer credits a Stripe balance. Bank payouts follow Stripe's schedule.",
+        "enum": [
+          "no_earnings",
+          "pending",
+          "held",
+          "transferred",
+          "recovery_due",
+          "needs_attention"
+        ],
+        "type": "string"
+      },
       "Severity": {
         "enum": [
           "save_error",
@@ -4628,10 +4734,9 @@
         "type": "object"
       },
       "StatementPayment": {
-        "description": "Amounts are in US cents.",
+        "description": "One customer charge, from the point of view of the signed-in recipient.",
         "properties": {
           "amountCents": {
-            "description": "What the customer paid.",
             "format": "int32",
             "type": "integer"
           },
@@ -4642,23 +4747,26 @@
             "$ref": "#/components/schemas/AppUid"
           },
           "commissionCents": {
-            "description": "The commission Stripe collected for the platform.",
+            "description": "The host's commission after refunds and lost disputes.",
             "format": "int32",
             "type": "integer"
           },
-          "commissionReturn": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CommissionReturn",
-                "description": "`null` when no commission return is due or recorded."
-              },
-              {
-                "type": "null"
-              }
+          "disputed": {
+            "type": "boolean"
+          },
+          "earningsCents": {
+            "description": "This recipient's share after adjustments.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "eligibleAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "lostCents": {
-            "description": "What the seller lost to disputes.",
             "format": "int32",
             "type": "integer"
           },
@@ -4673,15 +4781,38 @@
             "type": "string"
           },
           "partnerName": {
-            "description": "The partner who sold the app.",
             "type": "string"
           },
           "refundedCents": {
             "format": "int32",
             "type": "integer"
           },
+          "settlement": {
+            "$ref": "#/components/schemas/SettlementStatus"
+          },
+          "stripeFeeCents": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "taxCents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "transferredCents": {
+            "description": "Confirmed transfers less confirmed reversals.",
+            "format": "int32",
+            "type": "integer"
+          },
           "uid": {
             "$ref": "#/components/schemas/PurchasePaymentUid"
+          },
+          "uncoveredProcessingCents": {
+            "description": "Processing costs outside the partner's earnings, handled separately by Adorn.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -4693,37 +4824,52 @@
           "marketplaceName",
           "partnerName",
           "amountCents",
+          "taxCents",
+          "stripeFeeCents",
+          "uncoveredProcessingCents",
           "commissionCents",
           "refundedCents",
           "lostCents",
-          "commissionReturn"
+          "disputed",
+          "earningsCents",
+          "transferredCents",
+          "eligibleAt",
+          "settlement"
         ],
         "type": "object"
       },
       "StatementTotals": {
-        "description": "Amounts are in US cents.",
+        "description": "Totals cover the entire statement, including payments outside the requested page.",
         "properties": {
-          "commissionCollectedCents": {
-            "description": "The commission Stripe collected for the host.",
+          "commissionCents": {
             "format": "int64",
             "type": "integer"
           },
-          "commissionReturnedCents": {
-            "description": "The commission Stripe confirms the host has returned to sellers.",
+          "earningsCents": {
             "format": "int64",
             "type": "integer"
           },
-          "commissionToReturnCents": {
-            "description": "The commission the host still owes back.",
+          "heldCents": {
             "format": "int64",
             "type": "integer"
           },
           "lostCents": {
-            "description": "What sellers lost to disputes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "needsAttention": {
             "format": "int64",
             "type": "integer"
           },
           "paymentCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pendingCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recoveryCents": {
             "format": "int64",
             "type": "integer"
           },
@@ -4732,7 +4878,22 @@
             "type": "integer"
           },
           "salesCents": {
-            "description": "What customers paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "stripeFeeCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taxCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transferredCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "uncoveredProcessingCents": {
             "format": "int64",
             "type": "integer"
           }
@@ -4740,11 +4901,18 @@
         "required": [
           "paymentCount",
           "salesCents",
-          "commissionCollectedCents",
+          "taxCents",
+          "stripeFeeCents",
+          "uncoveredProcessingCents",
+          "commissionCents",
           "refundedCents",
           "lostCents",
-          "commissionReturnedCents",
-          "commissionToReturnCents"
+          "earningsCents",
+          "transferredCents",
+          "pendingCents",
+          "heldCents",
+          "recoveryCents",
+          "needsAttention"
         ],
         "type": "object"
       },
@@ -6270,76 +6438,6 @@
         "x-adorned-read-only": false,
         "x-forge-group-name": "apps",
         "x-forge-method-name": "set-suspension"
-      }
-    },
-    "/v1/billing/portal": {
-      "post": {
-        "description": "Share this temporary Stripe link only with the administrator managing the plan. Never log or save it.",
-        "operationId": "open_billing_portal",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PortalLink"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "Request-ID": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "405": {
-            "$ref": "#/components/responses/Error405"
-          },
-          "408": {
-            "$ref": "#/components/responses/Error408"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error503"
-          }
-        },
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauth": [
-              "platform.admin"
-            ]
-          }
-        ],
-        "summary": "Create a billing portal session",
-        "tags": [
-          "Platform"
-        ],
-        "x-adorned-agent-access": [],
-        "x-adorned-read-only": false,
-        "x-forge-group-name": "platform",
-        "x-forge-method-name": "open-billing-portal"
       }
     },
     "/v1/customers/{customerUid}/apps/{appUid}": {
@@ -7994,6 +8092,204 @@
         "x-adorned-read-only": false,
         "x-forge-group-name": "marketplaces",
         "x-forge-method-name": "archive"
+      }
+    },
+    "/v1/marketplaces/{marketplaceUid}/billing-policy": {
+      "get": {
+        "description": "New marketplaces allow free apps and publisher billing.",
+        "operationId": "get_billing_policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "marketplaceUid",
+            "required": true,
+            "schema": {
+              "examples": [
+                "m_0123456789ABCDEFGHIJKL"
+              ],
+              "pattern": "^m_[0-9A-Za-z]{22}$",
+              "type": "string",
+              "x-adorned-id": "MarketplaceUid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceBilling"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": [
+              "platform.admin"
+            ]
+          }
+        ],
+        "summary": "Read a marketplace’s billing policy",
+        "tags": [
+          "Payments"
+        ],
+        "x-adorned-agent-access": [],
+        "x-adorned-read-only": true,
+        "x-forge-group-name": "payments",
+        "x-forge-method-name": "get-policy"
+      },
+      "put": {
+        "description": "Provide the version you read. Existing agreements continue under their original terms.\nRemoving Adorn billing closes unfinished Checkouts for this marketplace.",
+        "operationId": "update_billing_policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "marketplaceUid",
+            "required": true,
+            "schema": {
+              "examples": [
+                "m_0123456789ABCDEFGHIJKL"
+              ],
+              "pattern": "^m_[0-9A-Za-z]{22}$",
+              "type": "string",
+              "x-adorned-id": "MarketplaceUid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceBilling"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceBilling"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicError"
+                }
+              }
+            },
+            "description": "Conflict. Check error.code for approval_stale or marketplace_archived.",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": [
+              "platform.admin"
+            ]
+          }
+        ],
+        "summary": "Change a marketplace’s billing policy",
+        "tags": [
+          "Payments"
+        ],
+        "x-adorned-agent-access": [],
+        "x-adorned-read-only": false,
+        "x-forge-group-name": "payments",
+        "x-forge-method-name": "update-policy"
       }
     },
     "/v1/marketplaces/{marketplaceUid}/branding": {
@@ -12318,7 +12614,7 @@
     },
     "/v1/payments": {
       "get": {
-        "description": "Check whether your platform can sell paid apps and receive sales updates from Stripe.",
+        "description": "Check whether your platform can sell paid apps and receive commission transfers.",
         "operationId": "get_payments",
         "responses": {
           "200": {
@@ -12386,7 +12682,7 @@
         "x-forge-method-name": "get"
       },
       "put": {
-        "description": "Saving accepts the current paid app terms. Get the administrator’s approval first.\nThe first save enables paid apps on a sandbox platform.",
+        "description": "Saving accepts the current paid app terms. Get the administrator’s approval first.\nEach marketplace also has to allow Adorn billing before it can offer paid plans.",
         "operationId": "update_payments",
         "requestBody": {
           "content": {
@@ -12484,10 +12780,97 @@
         "x-forge-method-name": "update"
       }
     },
-    "/v1/payments/reconnect": {
+    "/v1/payments/onboarding-link": {
       "post": {
-        "description": "Refreshes invalid credentials only if the deployment supplies a key for the same account.",
-        "operationId": "reconnect_payments",
+        "description": "Give this link only to the authorized administrator completing payout setup.",
+        "operationId": "create_payment_onboarding_link",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingLink"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicError"
+                }
+              }
+            },
+            "description": "Conflict. Check error.code for payments_unavailable.",
+            "headers": {
+              "Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": [
+              "platform.admin"
+            ]
+          }
+        ],
+        "summary": "Create a single-use Stripe onboarding link for the host",
+        "tags": [
+          "Payments"
+        ],
+        "x-adorned-agent-access": [],
+        "x-adorned-read-only": false,
+        "x-forge-group-name": "payments",
+        "x-forge-method-name": "onboarding-link"
+      }
+    },
+    "/v1/payments/refresh": {
+      "post": {
+        "description": "Read both transfers and bank payout capabilities after the administrator returns from Stripe.",
+        "operationId": "refresh_payment_account",
         "responses": {
           "200": {
             "content": {
@@ -12561,99 +12944,14 @@
             ]
           }
         ],
-        "summary": "Reconnect the existing Stripe account",
+        "summary": "Refresh Stripe payout readiness",
         "tags": [
           "Payments"
         ],
         "x-adorned-agent-access": [],
         "x-adorned-read-only": false,
         "x-forge-group-name": "payments",
-        "x-forge-method-name": "reconnect"
-      }
-    },
-    "/v1/payments/returns/{paymentUid}/retry": {
-      "post": {
-        "description": "Retry returns marked `needs_attention`. Settled and queued returns stay unchanged.",
-        "operationId": "retry_commission_return",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "paymentUid",
-            "required": true,
-            "schema": {
-              "examples": [
-                "pay_0123456789ABCDEFGHIJKL"
-              ],
-              "pattern": "^pay_[0-9A-Za-z]{22}$",
-              "type": "string",
-              "x-adorned-id": "PurchasePaymentUid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommissionReturn"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "Request-ID": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "405": {
-            "$ref": "#/components/responses/Error405"
-          },
-          "408": {
-            "$ref": "#/components/responses/Error408"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error503"
-          }
-        },
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauth": [
-              "platform.admin"
-            ]
-          }
-        ],
-        "summary": "Retry a stopped commission return",
-        "tags": [
-          "Payments"
-        ],
-        "x-adorned-agent-access": [],
-        "x-adorned-read-only": false,
-        "x-forge-group-name": "payments",
-        "x-forge-method-name": "retry-commission-return"
+        "x-forge-method-name": "refresh"
       }
     },
     "/v1/payments/statement": {
@@ -12741,7 +13039,7 @@
             ]
           }
         ],
-        "summary": "Read payment totals and commission returns",
+        "summary": "Read payment totals and settlement progress",
         "tags": [
           "Payments"
         ],
@@ -12753,93 +13051,6 @@
         "x-adorned-read-only": true,
         "x-forge-group-name": "payments",
         "x-forge-method-name": "statement"
-      }
-    },
-    "/v1/payments/webhook/retry": {
-      "post": {
-        "description": "Retries setup with the saved Stripe credentials when `webhookReady` is false.",
-        "operationId": "retry_payment_webhook",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MonetizationPage"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "Request-ID": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "405": {
-            "$ref": "#/components/responses/Error405"
-          },
-          "408": {
-            "$ref": "#/components/responses/Error408"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicError"
-                }
-              }
-            },
-            "description": "Conflict. Check error.code for payments_unavailable.",
-            "headers": {
-              "Request-ID": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error503"
-          }
-        },
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauth": [
-              "platform.admin"
-            ]
-          }
-        ],
-        "summary": "Retry Stripe webhook setup",
-        "tags": [
-          "Payments"
-        ],
-        "x-adorned-agent-access": [],
-        "x-adorned-read-only": false,
-        "x-forge-group-name": "payments",
-        "x-forge-method-name": "retry-webhook"
       }
     },
     "/v1/platform": {
@@ -14825,7 +15036,7 @@
                         "type": "object"
                       },
                       {
-                        "description": "This connection ended. A later connection has its own ID. Billing continues independently.",
+                        "description": "This connection ended. Fetch current coverage separately. A later connection has its own ID.",
                         "type": "object"
                       }
                     ]
@@ -14887,7 +15098,7 @@
           }
         },
         "security": [],
-        "summary": "This connection ended. A later connection has its own ID. Billing continues independently."
+        "summary": "This connection ended. Fetch current coverage separately. A later connection has its own ID."
       }
     },
     "listing_review.changed": {
@@ -15440,7 +15651,7 @@
                 ],
                 "properties": {
                   "data": {
-                    "description": "Reload current paid coverage for this customer and app.",
+                    "description": "Reload current publisher or Adorn coverage for this customer and app.",
                     "properties": {
                       "appUid": {
                         "examples": [
@@ -15522,7 +15733,7 @@
           }
         },
         "security": [],
-        "summary": "Reload current paid coverage for this customer and app."
+        "summary": "Reload current publisher or Adorn coverage for this customer and app."
       }
     }
   }

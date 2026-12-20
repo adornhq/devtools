@@ -69,6 +69,7 @@ fn body(schema: &str) -> Value {
             ]
         }}),
         "RoleChange" => json!({"role":"member"}),
+        "MarketplaceBilling" => json!({"policy":"both","version":0}),
         "ChangeMonetization" => {
             json!({"commissionPercent":10,"salesOpen":false,"acceptedPolicyVersion":1})
         }
@@ -307,7 +308,7 @@ async fn every_platform_operation_round_trips_through_the_binary() {
             }
         }
     }
-    assert_eq!(bodies, 24);
+    assert_eq!(bodies, 25);
     assert_eq!(ids.len(), 76);
     assert_eq!(ids, OPERATIONS.iter().map(|op| op.id).collect());
     assert_eq!(ids.len(), OPERATIONS.len());
