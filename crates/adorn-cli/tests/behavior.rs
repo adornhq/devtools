@@ -122,8 +122,16 @@ async fn malformed_inputs_and_conflicts_never_send_a_request() {
             "update",
             "--marketplace-uid",
             "m_0123456789ABCDEFGHIJKL",
-            "--font",
+            "--default-font",
             r#"{"woff2":"data:image/png;base64,secret"}"#,
+        ],
+        &[
+            "appearance",
+            "update",
+            "--marketplace-uid",
+            "m_0123456789ABCDEFGHIJKL",
+            "--display-font",
+            r#"{"managedId":"inter","woff2":"data:font/woff2;base64,d09GMg=="}"#,
         ],
         &[
             "marketplaces",
@@ -164,15 +172,25 @@ async fn malformed_inputs_and_conflicts_never_send_a_request() {
 }
 
 #[tokio::test]
-async fn font_flag_sends_the_nested_upload_or_an_explicit_reset() {
+async fn font_flags_change_and_reset_each_role_independently() {
     let server = MockServer::start().await;
-    for font in [
-        json!({"woff2":"data:font/woff2;base64,d09GMg=="}),
-        Value::Null,
+    for (flag, field, selection) in [
+        (
+            "--default-font",
+            "defaultFont",
+            json!({"managedId":"inter"}),
+        ),
+        (
+            "--display-font",
+            "displayFont",
+            json!({"woff2":"data:font/woff2;base64,d09GMg=="}),
+        ),
+        ("--default-font", "defaultFont", Value::Null),
+        ("--display-font", "displayFont", Value::Null),
     ] {
         server.reset().await;
         Mock::given(method("PATCH"))
-            .and(body_json(json!({"font":font})))
+            .and(body_json(json!({(field):selection})))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
             .expect(1)
             .mount(&server)
@@ -183,8 +201,8 @@ async fn font_flag_sends_the_nested_upload_or_an_explicit_reset() {
                 "update",
                 "--marketplace-uid",
                 "m_0123456789ABCDEFGHIJKL",
-                "--font",
-                &font.to_string(),
+                flag,
+                &selection.to_string(),
             ])
             .assert()
             .success();

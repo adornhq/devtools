@@ -111,8 +111,10 @@ export function generate(text) {
       );
       flags.add(flag);
       const shape = resolve(schema);
-      const choices = (shape.oneOf ?? [shape]).map(resolve).filter((s) => s.type !== "null");
-      const base = choices.length === 1 ? choices[0] : {};
+      // Nullable properties can describe the non-null alternative beside its reference.
+      const choices = (shape.oneOf ?? [shape]).filter((s) => resolve(s).type !== "null");
+      const choice = choices.length === 1 ? choices[0] : {};
+      const base = resolve(choice);
       const type = Array.isArray(base.type) ? base.type.find((t) => t !== "null") : base.type;
       const kind =
         { string: "String", boolean: "Boolean", integer: "Integer", number: "Number" }[type] ??
@@ -129,7 +131,7 @@ export function generate(text) {
         hasPositional = true;
       }
       inputs.push(
-        `        Input { wire: ${quote(wire)}, flag: ${quote(flag)}, location: Location::${location}, kind: Kind::${kind}, required: ${!!required}, positional: ${positional}, values: &${quote(values)}, help: ${quote(help || shape.description || "")} },`,
+        `        Input { wire: ${quote(wire)}, flag: ${quote(flag)}, location: Location::${location}, kind: Kind::${kind}, required: ${!!required}, positional: ${positional}, values: &${quote(values)}, help: ${quote(help || shape.description || choice.description || "")} },`,
       );
     }
     const variables = new Set(Array.from(path.matchAll(/\{([^}]+)\}/g), (m) => m[1]));

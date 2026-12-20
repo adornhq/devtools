@@ -7,11 +7,21 @@ const snapshot = await readFile(new URL("../openapi/platform.json", import.meta.
 
 test("the full contract generates byte-identical descriptors", () => {
   const first = generate(snapshot);
-  assert.equal(first.count, 76);
-  assert.equal(first.groups, 18);
+  assert.equal(first.count, 74);
+  assert.equal(first.groups, 17);
   assert.equal(first.generated, generate(snapshot).generated);
   assert.equal(first.generated.match(/sensitive: true/g)?.length, 5);
   assert.equal(first.generated.match(/paged: true/g)?.length, 12);
+});
+
+test("nullable font flags keep the help for each role", () => {
+  const { generated } = generate(snapshot);
+  const { properties } = JSON.parse(snapshot).components.schemas.BrandingUpdate;
+  for (const role of ["defaultFont", "displayFont"]) {
+    const option = properties[role].oneOf.find((choice) => choice.type !== "null");
+    const input = generated.split("\n").find((line) => line.includes(`wire: "${role}"`));
+    assert.ok(option.description && input.includes(`help: ${JSON.stringify(option.description)}`));
+  }
 });
 
 for (const [name, change] of Object.entries({

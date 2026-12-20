@@ -63,7 +63,7 @@ Inject one credential from a secret manager. Use `ADORN_API_KEY` for a platform 
 
 Use the app UID alone for `apps list-subscribers`, `apps set-suspension`, and `catalog replace-app-categories`. Remove `--marketplace-uid` from those three commands. For example, `adorn apps list-subscribers --app-uid "$APP_UID"` reads subscribers across that app’s plans.
 
-To prepare a directory, use `adorn publishers list --marketplace-uid "$MARKETPLACE_UID"` to check publisher identities before creating an external listing. Inspect the layout with `adorn storefront get --marketplace-uid "$MARKETPLACE_UID"`. The [app guide](https://docs.adornhq.com/api-apps) and [storefront guide](https://docs.adornhq.com/storefront) describe publication and placement.
+To prepare a directory, use `adorn publishers list --marketplace-uid "$MARKETPLACE_UID"` to check publisher identities before creating an external listing. Use `adorn appearance get --marketplace-uid "$MARKETPLACE_UID"` to check the branding on the catalog homepage. The [app guide](https://docs.adornhq.com/api-apps) covers publication and category placement.
 
 ## Set marketplace billing
 
@@ -111,7 +111,21 @@ Responses go to stdout as JSON. A successful 204 writes nothing. `--all` writes 
 
 Key material, portal links, images and fonts require a pipe, redirection or `--output-file`. Use a new, private destination. The CLI refuses to overwrite files. Avoid printing or committing secrets.
 
-To [upload a marketplace font](https://docs.adornhq.com/api-marketplaces#upload-a-marketplace-font), put the `font.woff2` data URL in a branding request file. To download the current font, use the filename at the end of `font.woff2Url` in the response. A null `font` means the marketplace uses the system font.
+### Choose marketplace fonts
+
+Use `defaultFont` for text and controls and `displayFont` for prominent headlines. The `managedFonts` list in [appearance settings](https://docs.adornhq.com/api-marketplaces#set-the-appearance) gives each family’s ID, name and download URL. Managed selections follow Adorn’s font updates.
+
+```sh
+adorn appearance get --marketplace-uid "$MARKETPLACE_UID" | jq '.managedFonts[] | {id, name}'
+adorn appearance update --marketplace-uid "$MARKETPLACE_UID" \
+  --default-font '{"managedId":"inter"}' --display-font '{"managedId":"manrope"}' --dry-run
+```
+
+Remove `--dry-run` to save. Omit either field to keep its value. Use `--display-font null` to inherit the default font or `--default-font null` to use the system font for text and controls.
+
+For a custom upload, put an object such as `{"displayFont":{"woff2":"data:font/woff2;base64,…"}}` in `branding.json`, replacing `…` with the encoded file. Each file must be upright and at most 512 KiB before encoding. Variable fonts must span weights 400 through 700. Display fonts can also use one static weight.
+
+To download a font, set `FONT_FILENAME` to the last segment of its `woff2Url` from `defaultFont`, `displayFont` or `managedFonts`.
 
 ```sh
 adorn appearance update --marketplace-uid "$MARKETPLACE_UID" --body @branding.json

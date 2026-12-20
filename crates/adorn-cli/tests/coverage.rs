@@ -27,7 +27,9 @@ fn body(schema: &str) -> Value {
         "RotateSigningKey" => json!({"expectedKid":"key-1"}),
         "Suspension" => json!({"suspended":false}),
         "BrandingUpdate" => json!({
-            "accentColor":"#005522","logoHref":null,"font":{"woff2":"data:font/woff2;base64,d09GMg=="}
+            "accentColor":"#005522","logoHref":null,
+            "defaultFont":{"woff2":"data:font/woff2;base64,d09GMg=="},
+            "displayFont":{"managedId":"manrope"}
         }),
         "CategoryCommand" => json!({"kind":"create","name":"Analytics","parentUid":null}),
         "ChangeCustomerSso" => json!({
@@ -40,10 +42,6 @@ fn body(schema: &str) -> Value {
             "appUid":"a_0123456789ABCDEFGHIJKL","typeKey":"external",
             "name":"Ledger Sync","externalUrl":"https://ledger.example/setup"
         }),
-        "Storefront" => json!({"revision":1,"sections":[
-            {"kind":"search","label":"Find an integration"},
-            {"kind":"featured","title":"Featured","apps":["a_0123456789ABCDEFGHIJKL"]}
-        ]}),
         "ConfigureIntegrations" => json!({"mode":"separate","allowUnlistedApps":false}),
         "ModerateReviewCase" => json!({"action":"hide","version":2}),
         "ModerateReviewContent" => json!({
@@ -308,8 +306,8 @@ async fn every_platform_operation_round_trips_through_the_binary() {
             }
         }
     }
-    assert_eq!(bodies, 25);
-    assert_eq!(ids.len(), 76);
+    assert_eq!(bodies, 24);
+    assert_eq!(ids.len(), 74);
     assert_eq!(ids, OPERATIONS.iter().map(|op| op.id).collect());
     assert_eq!(ids.len(), OPERATIONS.len());
 }

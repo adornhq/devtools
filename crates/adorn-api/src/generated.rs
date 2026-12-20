@@ -114,7 +114,7 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "appearance", name: "get", id: "get_branding",
         method: "GET", path: "/v1/marketplaces/{marketplaceUid}/branding",
-        summary: "Read marketplace appearance", description: "Use the same credential to fetch the returned icon, logo and font URLs.",
+        summary: "Read marketplace appearance", description: "See `managedFonts` for the available families. Use the same credential to fetch each image or font URL.",
         read_only: true, paged: false, body: false, sensitive: false,
         agent_access: &["read","manage"],
         statuses: &[200], response: Format::Json,
@@ -125,7 +125,7 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "appearance", name: "get-font", id: "get_branding_font",
         method: "GET", path: "/v1/marketplaces/{marketplaceUid}/branding/fonts/{file}",
-        summary: "Download the saved marketplace font", description: "Follow the `font.woff2Url` returned by the appearance settings. Replacing the file changes the URL.",
+        summary: "Download a marketplace font", description: "Follow `woff2Url` from `defaultFont`, `displayFont` or `managedFonts`. Replacing the file changes the URL.",
         read_only: true, paged: false, body: false, sensitive: false,
         agent_access: &["read","manage"],
         statuses: &[200], response: Format::Font,
@@ -149,14 +149,15 @@ pub static OPERATIONS: &[Operation] = &[
     Operation {
         group: "appearance", name: "update", id: "update_branding",
         method: "PATCH", path: "/v1/marketplaces/{marketplaceUid}/branding",
-        summary: "Edit marketplace appearance", description: "Omit a field to keep its value or send `null` to clear it.\nSee [how to update the icon, logo and font](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
+        summary: "Edit marketplace appearance", description: "Omit a field to keep its value or send `null` to clear it.\nChoose a family from `managedFonts` or supply your own WOFF2 file for either font.\nSee [how to update the icon, logo and fonts](https://docs.adornhq.com/api-marketplaces#set-the-appearance).",
         read_only: false, paged: false, body: true, sensitive: false,
         agent_access: &["manage"],
         statuses: &[200], response: Format::Json,
         inputs: &[
         Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
         Input { wire: "accentColor", flag: "accent-color", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
-        Input { wire: "font", flag: "font", location: Location::Body, kind: Kind::Json, required: false, positional: false, values: &[], help: "" },
+        Input { wire: "defaultFont", flag: "default-font", location: Location::Body, kind: Kind::Json, required: false, positional: false, values: &[], help: "Choose a managed font, upload a variable face covering 400 through 700, or send `null` for the system font." },
+        Input { wire: "displayFont", flag: "display-font", location: Location::Body, kind: Kind::Json, required: false, positional: false, values: &[], help: "Choose a managed font or upload a static face or a variable face covering 400 through 700. Send `null` to follow the default." },
         Input { wire: "icon", flag: "icon", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
         Input { wire: "logo", flag: "logo", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "" },
         Input { wire: "logoHref", flag: "logo-href", location: Location::Body, kind: Kind::String, required: false, positional: false, values: &[], help: "Set to `null` to link to the marketplace homepage." },
@@ -730,30 +731,6 @@ pub static OPERATIONS: &[Operation] = &[
         inputs: &[
         Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
         Input { wire: "hostname", flag: "hostname", location: Location::Path, kind: Kind::String, required: true, positional: true, values: &[], help: "" },
-        ],
-    },
-    Operation {
-        group: "storefront", name: "get", id: "get_storefront",
-        method: "GET", path: "/v1/marketplaces/{marketplaceUid}/storefront",
-        summary: "Read the ordered homepage sections", description: "Use the returned revision to update the homepage. Placements refer to apps by stable UID.",
-        read_only: true, paged: false, body: false, sensitive: false,
-        agent_access: &[],
-        statuses: &[200], response: Format::Json,
-        inputs: &[
-        Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
-        ],
-    },
-    Operation {
-        group: "storefront", name: "update", id: "update_storefront",
-        method: "PUT", path: "/v1/marketplaces/{marketplaceUid}/storefront",
-        summary: "Replace the homepage sections", description: "Send the latest revision and sections in display order. Use an empty list to open the catalog\ndirectly. Hidden or suspended apps keep their placement but do not appear on the public site.",
-        read_only: false, paged: false, body: true, sensitive: false,
-        agent_access: &[],
-        statuses: &[200], response: Format::Json,
-        inputs: &[
-        Input { wire: "marketplaceUid", flag: "marketplace-uid", location: Location::Path, kind: Kind::String, required: true, positional: false, values: &[], help: "" },
-        Input { wire: "revision", flag: "revision", location: Location::Body, kind: Kind::Integer, required: true, positional: false, values: &[], help: "Use the revision from the latest read. An empty list restores the catalog homepage." },
-        Input { wire: "sections", flag: "sections", location: Location::Body, kind: Kind::Json, required: true, positional: false, values: &[], help: "" },
         ],
     },
     Operation {
